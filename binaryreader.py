@@ -1,5 +1,5 @@
 from pathlib import Path
-
+import gzip
 
 class BinaryReader:
     def __init__(self, image_path: Path):
@@ -7,7 +7,10 @@ class BinaryReader:
         self.image = None
 
     def open(self):
-        self.image = self.image_path.open("rb")
+        if self.image_path.suffix == ".gz":
+            self.image = gzip.open(self.image_path, "rb")
+        else:
+            self.image = self.image_path.open("rb")
 
     def read(self, offset: int, read_size: int) -> bytes:
         if self.image is None:

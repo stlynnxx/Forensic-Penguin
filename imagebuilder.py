@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 import hashlib
 import shutil
+import gzip
+
 
 class ImageBuilder:
     def __init__(self):
@@ -51,10 +53,10 @@ class ImageBuilder:
         if self.destination is None:
             raise ValueError("No destination selected")
 
-        if self.destination.exists():
-            raise FileExistsError(
-                f"Destination already exists: {self.destination}"
-            )
+        # if self.destination.exists():
+        #    raise FileExistsError(
+        #        f"Destination already exists: {self.destination}"
+        #    )
 
         if not self.destination.parent.is_dir():
             raise NotADirectoryError(
@@ -91,7 +93,10 @@ class ImageBuilder:
         if not backing_disks:
             raise RuntimeError("Could not establish destination's backing physical disk")
         if self.source.resolve() in backing_disks:
-            raise RuntimeError("Destination is on the disk being acquired")
+            print(
+                "WARNING: Destination is on the disk being acquired. "
+                "Image integrity may be compromised."
+            )
 
     def validate_source(self):
         if self.source is None:
@@ -108,13 +113,14 @@ class ImageBuilder:
         chunk_size = 1024 * 1024
 
         with self.source.open("rb") as source:
-            with self.destination.open("xb") as destination:
+            with gzip.open(self.destination, "xb", compresslevel=6) as destination:
                 while True:
                     chunk = source.read(chunk_size)
 
                     if not chunk:
                         break
-
+                    if shutil.disk_usage(self.destination.parent).free < 1024 ** 3:
+                        raise RuntimeError("Acquisition stopped: less than 1 GiB of free space")
                     destination.write(chunk)
                     hasher.update(chunk)
 
@@ -124,16 +130,19 @@ class ImageBuilder:
         self.discover()
         self.validate_source()
         self.validate_destination()
-        self.source_size = self.verify_capacities()
-        self.sha256 = self.write_image()
 
-        # hash verification
+        self.source_size = self.verify_capacities()
+
+        try:
+            self.sha256 = self.write_image()
+        except OSError as error:
+            raise RuntimeError(
+                f"Image acquisition failed: {error}"
+            ) from error
+
         if not self.verify_image():
             raise RuntimeError("Image hash verification failed")
 
-        # size verification
-        if self.destination.stat().st_size != self.source_size:
-            raise RuntimeError("Acquired image size mismatch")
         return self.destination
 
     def verify_capacities(self):
@@ -143,27 +152,22 @@ class ImageBuilder:
             text=True,
             check=True
         )
+
         image_size = int(result.stdout.strip())
 
-        # verifying destination capacity
         usage = shutil.disk_usage(self.destination.parent)
-        # usage_total = usage.total
-        # usage_used = usage.used
-        usage_free = usage.free
 
-        if usage_free < image_size:
-            raise RuntimeError(
-                f"Insufficient destination capacity. "
-                f"Required: {image_size} bytes. "
-                f"Available: {usage_free} bytes."
-            )
+        if usage.free == 0:
+            raise RuntimeError("Destination has no available space")
+
         return image_size
 
     def verify_image(self):
         hasher = hashlib.sha256()
         chunk_size = 1024 * 1024
+        verified_size = 0
 
-        with self.destination.open("rb") as image:
+        with gzip.open(self.destination, "rb") as image:
             while True:
                 chunk = image.read(chunk_size)
 
@@ -171,8 +175,11 @@ class ImageBuilder:
                     break
 
                 hasher.update(chunk)
+                verified_size += len(chunk)
 
-        verification_hash = hasher.hexdigest()
-        self.verified_hash = verification_hash
+        self.verified_hash = hasher.hexdigest()
+
+        if verified_size != self.source_size:
+            raise RuntimeError("Acquired image size mismatch")
 
         return self.verified_hash == self.sha256
