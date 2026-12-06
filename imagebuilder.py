@@ -102,6 +102,7 @@ class ImageBuilder:
         self.destination = Path(destination).resolve()
 
     def write_image(self):
+        hasher = hashlib.sha256()
         chunk_size = 1024 * 1024
 
         with self.source.open("rb") as source:
@@ -113,6 +114,9 @@ class ImageBuilder:
                         break
 
                     destination.write(chunk)
+                    hasher.update(chunk)
+                    sha256 = hasher.hexdigest()
+        return sha256
 
 
     def acquire(self):
@@ -121,5 +125,6 @@ class ImageBuilder:
         self.validate_destination()
 
         # Acquisition logic goes here
+        self.sha256 = self.write_image()
 
         return self.destination
