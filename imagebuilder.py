@@ -3,6 +3,8 @@ import stat
 import subprocess
 from pathlib import Path
 import hashlib
+import shutil
+import forensicpenguin
 
 
 class ImageBuilder:
@@ -128,3 +130,19 @@ class ImageBuilder:
         self.sha256 = self.write_image()
 
         return self.destination
+
+    def verify_capacities(self):
+        result = subprocess.run(
+            ["blockdev", "--getsize64", str(self.source)],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        image_size = int(result.stdout.strip())
+
+        # verifying destination capacity
+        usage = shutil.disk_usage(self.destination)
+        usage_total = usage.total
+        usage_used = usage.used
+        usage_free = usage.free
+

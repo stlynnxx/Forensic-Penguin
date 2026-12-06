@@ -1,6 +1,12 @@
 from pathlib import Path
 import argparse
 import binaryreader, imagebuilder
+
+
+# globals
+image_path = None
+destination = None
+
 def main():
     parser = argparse.ArgumentParser(
         description="ForensicPenguin: A File Forensics Tool"
@@ -30,6 +36,7 @@ def main():
     args = parser.parse_args()
     if args.build == (args.image is not None):
         parser.error("Specify either --build or --image")
+
     # Assigning the path with either in house build or supplied path
     if args.build:
         if args.destination is None:
@@ -40,17 +47,21 @@ def main():
         image_path = builder.acquire()
     else:
         image_path = args.image
+
     # Checking offset and readsizes
     if args.offset < 0:
         parser.error("Offset cannot be negative")
     if args.read_size <= 0:
         parser.error("Read size must be greater than zero")
+
     # Assigning offset and read sizes
     offset = args.offset
     read_size = args.read_size
+
     # checking image_path
     if not image_path.is_file():
         parser.error(f"Invalid image file: {image_path}")
+
     # Getting image size
     image_size = image_path.stat().st_size
     print(f"Image size: {image_size} bytes")
@@ -62,6 +73,14 @@ def main():
 
     finally:
         reader.close()
+
+    # destination handling
+    if args.destination:
+        destination = args.destination
+    else:
+        destination = "/Output"
+
+
 
 if __name__ == "__main__":
     main()
