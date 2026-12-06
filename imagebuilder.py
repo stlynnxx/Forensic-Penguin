@@ -120,15 +120,12 @@ class ImageBuilder:
                     sha256 = hasher.hexdigest()
         return sha256
 
-
     def acquire(self):
         self.discover()
         self.validate_source()
         self.validate_destination()
-
-        # Acquisition logic goes here
+        self.verify_capacities()
         self.sha256 = self.write_image()
-
         return self.destination
 
     def verify_capacities(self):
@@ -142,7 +139,15 @@ class ImageBuilder:
 
         # verifying destination capacity
         usage = shutil.disk_usage(self.destination)
-        usage_total = usage.total
-        usage_used = usage.used
+        # usage_total = usage.total
+        # usage_used = usage.used
         usage_free = usage.free
+
+        if usage_free < image_size:
+            raise RuntimeError(
+                f"Insufficient destination capacity. "
+                f"Required: {image_size} bytes. "
+                f"Available: {usage_free} bytes."
+            )
+
 
