@@ -4,14 +4,14 @@ import subprocess
 from pathlib import Path
 import hashlib
 import shutil
-import forensicpenguin
-
 
 class ImageBuilder:
     def __init__(self):
         self.source = None
+        self.source_size = None
         self.destination = None
         self.sha256 = None
+        self.verified_hash = None
 
 
     def discover(self):
@@ -117,15 +117,23 @@ class ImageBuilder:
 
                     destination.write(chunk)
                     hasher.update(chunk)
-                    sha256 = hasher.hexdigest()
-        return sha256
+
+        return hasher.hexdigest()
 
     def acquire(self):
         self.discover()
         self.validate_source()
         self.validate_destination()
-        self.verify_capacities()
+        self.source_size = self.verify_capacities()
         self.sha256 = self.write_image()
+
+        # hash verification
+        if not self.verify_image():
+            raise RuntimeError("Image hash verification failed")
+
+        # size verification
+        if self.destination.stat().st_size != self.source_size:
+            raise RuntimeError("Acquired image size mismatch")
         return self.destination
 
     def verify_capacities(self):
@@ -138,7 +146,7 @@ class ImageBuilder:
         image_size = int(result.stdout.strip())
 
         # verifying destination capacity
-        usage = shutil.disk_usage(self.destination)
+        usage = shutil.disk_usage(self.destination.parent)
         # usage_total = usage.total
         # usage_used = usage.used
         usage_free = usage.free
@@ -149,5 +157,22 @@ class ImageBuilder:
                 f"Required: {image_size} bytes. "
                 f"Available: {usage_free} bytes."
             )
+        return image_size
 
+    def verify_image(self):
+        hasher = hashlib.sha256()
+        chunk_size = 1024 * 1024
 
+        with self.destination.open("rb") as image:
+            while True:
+                chunk = image.read(chunk_size)
+
+                if not chunk:
+                    break
+
+                hasher.update(chunk)
+
+        verification_hash = hasher.hexdigest()
+        self.verified_hash = verification_hash
+
+        return self.verified_hash == self.sha256

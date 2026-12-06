@@ -45,6 +45,7 @@ def main():
         builder = imagebuilder.ImageBuilder()
         builder.select_destination(args.destination)
         image_path = builder.acquire()
+
     else:
         image_path = args.image
 
