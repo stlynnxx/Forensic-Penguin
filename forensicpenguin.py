@@ -22,12 +22,21 @@ def main():
     parser.add_argument(
         "--read_size", "-r", default=64, type=int, help="Read size in bytes"
     )
+    parser.add_argument(
+        "-d", "--destination",
+        type=Path,
+        help="Destination for acquired disk image"
+    )
     args = parser.parse_args()
     if args.build == (args.image is not None):
         parser.error("Specify either --build or --image")
     # Assigning the path with either in house build or supplied path
     if args.build:
+        if args.destination is None:
+            parser.error("--build requires --destination")
+
         builder = imagebuilder.ImageBuilder()
+        builder.select_destination(args.destination)
         image_path = builder.acquire()
     else:
         image_path = args.image

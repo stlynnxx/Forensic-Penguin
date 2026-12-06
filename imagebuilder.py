@@ -11,6 +11,7 @@ class ImageBuilder:
         self.destination = None
         self.sha256 = None
 
+
     def discover(self):
         result = subprocess.run(
             ["lsblk", "-J", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS"],
@@ -93,3 +94,32 @@ class ImageBuilder:
     def validate_source(self):
         if self.source is None:
             raise ValueError("No acquisition source selected")
+
+        if not stat.S_ISBLK(self.source.stat().st_mode):
+            raise ValueError("Source is not a block device")
+
+    def select_destination(self, destination):
+        self.destination = Path(destination).resolve()
+
+    def write_image(self):
+        chunk_size = 1024 * 1024
+
+        with self.source.open("rb") as source:
+            with self.destination.open("xb") as destination:
+                while True:
+                    chunk = source.read(chunk_size)
+
+                    if not chunk:
+                        break
+
+                    destination.write(chunk)
+
+
+    def acquire(self):
+        self.discover()
+        self.validate_source()
+        self.validate_destination()
+
+        # Acquisition logic goes here
+
+        return self.destination
