@@ -5,3 +5,11 @@ I'm actually a few days into this project and haven't stsarted any notes so I fi
 I've been working in imagebuilder this morning, working on the acquire method. I'm tackling mount validation
 and other safety checks at the moment.
 
+12/10/2026-
+
+I haven't been journaling in here like I do for some of my other projects, but I have been in here fairly regularly
+since my last entry.
+
+Today I was working on partitionreader.py; right now it's only set up to handle MBR and it's  pretty  basic at that even,
+but it's a start. I need to start on iterarting through the four partition entries whenever I come back in here.
+
